@@ -165,8 +165,47 @@ export default function Page() {
   useEffect(() => {
     if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
   }, [length, id, panel]);
+  const [question, ask] = useState<{
+    title: string;
+    entry: boolean;
+    done: (text: string) => unknown;
+  } | null>(null);
+  function request(
+    title: string,
+    entry: boolean,
+    done: (text: string) => unknown,
+  ) {
+    ask({ title, entry, done });
+  }
+  const dialog = question && (
+    <dialog
+      open
+      aria-label={question.title}
+      className="crm-dialog"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") ask(null);
+      }}
+    >
+      <form
+        onSubmit={form((d) => {
+          ask(null);
+          return question.done(d.value || "OK");
+        })}
+      >
+        <h3>{question.title}</h3>
+        {question.entry && <textarea autoFocus name="value" required />}
+        <div className="row">
+          <button type="button" className="pale" onClick={() => ask(null)}>
+            Hủy
+          </button>
+          <button>Xác nhận</button>
+        </div>
+      </form>
+    </dialog>
+  );
   const status = (
     <>
+      {dialog}
       {!online && (
         <div className="toast">
           Mất kết nối • Kiểm tra máy chủ, đang thử lại…
@@ -606,9 +645,9 @@ export default function Page() {
                               )}
                               <button
                                 onClick={() => {
-                                  const text = prompt("Tin riêng duy nhất");
-                                  if (text)
-                                    void run("private", { text, to: m.id });
+                                  request("Tin riêng duy nhất", true, (text) =>
+                                    run("private", { text, to: m.id }),
+                                  );
                                 }}
                               >
                                 Nhắn riêng
@@ -834,15 +873,16 @@ export default function Page() {
                           className="pale"
                           key={op}
                           onClick={() => {
-                            const text =
-                              i < 2
-                                ? prompt(
-                                    i ? "Mục đích và nguồn đồng ý" : "Số chính",
-                                  )
-                                : confirm("Xác nhận thao tác?")
-                                  ? "OK"
-                                  : "";
-                            if (text) void run(op, { text });
+                            request(
+                              [
+                                "Số chính",
+                                "Mục đích và nguồn đồng ý",
+                                "Chuyển dịch vụ?",
+                                "Ngừng liên hệ?",
+                              ][i],
+                              i < 2,
+                              (text) => run(op, { text }),
+                            );
                           }}
                         >
                           {
@@ -875,8 +915,9 @@ export default function Page() {
                       <button
                         className="pale"
                         onClick={() => {
-                          const to = prompt("Mã kênh khác của cùng khách");
-                          if (to) void run("link", { to });
+                          request("Mã kênh khác của cùng khách", true, (to) =>
+                            run("link", { to }),
+                          );
                         }}
                       >
                         Liên kết mã
@@ -896,7 +937,9 @@ export default function Page() {
                     <button
                       className="yellow"
                       onClick={() =>
-                        confirm("Ẩn danh hồ sơ mẫu này?") && run("anonymize")
+                        request("Ẩn danh hồ sơ mẫu này?", false, () =>
+                          run("anonymize"),
+                        )
                       }
                     >
                       Ẩn danh
@@ -1143,8 +1186,9 @@ export default function Page() {
                       className="yellow"
                       key={i}
                       onClick={() =>
-                        confirm("Báo nghỉ hôm nay?") &&
-                        run("vacancy", { text: date, index: i })
+                        request("Báo nghỉ hôm nay?", false, () =>
+                          run("vacancy", { text: date, index: i }),
+                        )
                       }
                     >
                       Nghỉ suất {i + 1}
@@ -1408,10 +1452,10 @@ export default function Page() {
                     <button>Lưu quyền</button>
                   </form>
                   <form
-                    onSubmit={form(
-                      (v) =>
-                        confirm("Khóa và chuyển hết khách?") &&
+                    onSubmit={form((v) =>
+                      request("Khóa và chuyển hết khách?", false, () =>
                         run("disable", { to: x.id, text: v.dest }),
+                      ),
                     )}
                   >
                     {staffList("dest")}

@@ -70,6 +70,10 @@ for (const width of [375, 1440])
     await btn("Hội thoại").click();
     await page.getByPlaceholder("Tìm tên", { exact: false }).fill(id);
     await page.locator(".person").filter({ hasText: id }).first().click();
+    await btn("Nhắn riêng").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await btn("Hủy").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page
       .locator(".thread textarea")
       .fill("Em chào anh chị, cho em xin số để hẹn xem xe nhé.");
@@ -126,3 +130,4 @@ for (const width of [375, 1440])
     await snap("04");
     await context.close();
   });
+
